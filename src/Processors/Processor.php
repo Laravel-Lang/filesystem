@@ -6,6 +6,7 @@ namespace LaravelLang\Filesystem\Processors;
 
 use Illuminate\Filesystem\Filesystem;
 use LaravelLang\Exceptions\InvalidTranslationFileContentException;
+use LaravelLang\Filesystem\FileWriter;
 
 use function is_array;
 use function trim;
@@ -52,6 +53,6 @@ abstract class Processor
     {
         $prepared = $this->putContent($path, $content, $merge);
 
-        $this->filesystem->put($path, trim($prepared) . PHP_EOL);
+        (new FileWriter($this->filesystem))->write($path, trim($prepared) . PHP_EOL);
     }
 }

@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace LaravelLang\Filesystem;
+
+use ErrorException;
+use Illuminate\Filesystem\Filesystem;
+use LaravelLang\Exceptions\FileWriteException;
+
+use function basename;
+use function bin2hex;
+use function chmod;
+use function clearstatcache;
+use function dirname;
+use function fclose;
+use function fileperms;
+use function fopen;
+use function is_file;
+use function is_link;
+use function is_string;
+use function lstat;
+use function random_bytes;
+use function realpath;
+use function rename;
+use function rtrim;
+use function strcasecmp;
+use function strlen;
+use function umask;
+
+/** @internal */
+readonly class FileWriter
+{
+    public function __construct(protected Filesystem $filesystem) {}
+
+    public function write(string $path, string $content): void
+    {
+        clearstatcache(true);
+
+        $directory = realpath(dirname($path));
+        $temporary = null;
+
+        try {
+            if ($directory === false || is_link($path) || (@lstat($path) !== false && ! is_file($path))) {
+                throw FileWriteException::forPath($path);
+            }
+
+            $temporary = static::createTemporaryFile($directory);
+
+            if ($temporary === false || $this->filesystem->put($temporary, $content) !== strlen($content)) {
+                throw FileWriteException::forPath($path);
+            }
+
+            clearstatcache(true, $path);
+
+            $requested = rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . basename($path);
+            $target    = realpath($path) ?: $requested;
+            $matches   = PHP_OS_FAMILY === 'Windows' ? strcasecmp($target, $requested) === 0 : $target === $requested;
+
+            if (! $matches || is_link($path)) {
+                throw FileWriteException::forPath($path);
+            }
+
+            $permissions = is_file($target) ? @fileperms($target) : 0o666 & ~umask();
+
+            if ($permissions === false || (PHP_OS_FAMILY !== 'Windows' && ! @chmod($temporary, $permissions & 0o777))) {
+                throw FileWriteException::forPath($path);
+            }
+
+            if (realpath(dirname($path)) !== $directory || ! @rename($temporary, $target)) {
+                throw FileWriteException::forPath($path);
+            }
+
+            $temporary = null;
+        } catch (ErrorException $exception) {
+            throw FileWriteException::forPath($path, $exception);
+        } finally {
+            if (is_string($temporary)) {
+                $this->filesystem->delete($temporary);
+            }
+        }
+    }
+
+    public static function createTemporaryFile(string $directory): false|string
+    {
+        $path = rtrim($directory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . '.mona-' . bin2hex(random_bytes(16)) . '.tmp';
+        $file = @fopen($path, 'xb');
+
+        if ($file === false) {
+            return false;
+        }
+
+        fclose($file);
+
+        if (PHP_OS_FAMILY !== 'Windows' && ! @chmod($path, 0o600)) {
+            (new Filesystem)->delete($path);
+
+            return false;
+        }
+
+        return $path;
+    }
+}
