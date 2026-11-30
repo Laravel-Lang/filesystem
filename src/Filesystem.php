@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace LaravelLang\Filesystem;
 
+use ErrorException;
 use Illuminate\Filesystem\Filesystem as BaseFilesystem;
+use LaravelLang\Exceptions\FileWriteException;
 use LaravelLang\Exceptions\PathSearchException;
 use LaravelLang\Filesystem\Processors\JsonProcessor;
 use LaravelLang\Filesystem\Processors\PhpProcessor;
@@ -89,9 +91,7 @@ readonly class Filesystem
             return;
         }
 
-        $this->filesystem->ensureDirectoryExists(
-            dirname($path)
-        );
+        $this->ensureParentDirectory($path);
 
         $this->isJson($path)
             ? $this->storeJson($path, $items, $merge)
@@ -113,15 +113,22 @@ readonly class Filesystem
 
     public function store(string $path, string $content): void
     {
-        if (! $content) {
+        if ($content === '') {
             return;
         }
 
-        $this->filesystem->ensureDirectoryExists(
-            dirname($path)
-        );
+        $this->ensureParentDirectory($path);
 
-        $this->filesystem->put($path, $content);
+        (new FileWriter($this->filesystem))->write($path, $content);
+    }
+
+    protected function ensureParentDirectory(string $path): void
+    {
+        try {
+            $this->filesystem->ensureDirectoryExists(dirname($path));
+        } catch (ErrorException $exception) {
+            throw FileWriteException::forPath($path, $exception);
+        }
     }
 
     public function isJson(string $filename): bool
