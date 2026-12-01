@@ -9,7 +9,11 @@ use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
 use Illuminate\Container\Attributes\Config;
 
+use function basename;
+use function dirname;
 use function in_array;
+use function realpath;
+use function rtrim;
 
 readonly class Composer
 {
@@ -62,6 +66,33 @@ readonly class Composer
         }
 
         return Semver::satisfies($installed, $version);
+    }
+
+    public static function packagePath(string $package): ?string
+    {
+        if (! InstalledVersions::isInstalled($package) || ($path = InstalledVersions::getInstallPath($package)) === null) {
+            return null;
+        }
+
+        $parent = dirname($path);
+
+        // Resolve Composer's relative segments while preserving a linked package root.
+        return rtrim(realpath($parent) ?: $parent, '/\\') . '/' . basename($path);
+    }
+
+    /** @return list<string> */
+    public function installedPaths(): array
+    {
+        $root  = $this->projectName();
+        $paths = [];
+
+        foreach (InstalledVersions::getInstalledPackages() as $package) {
+            if ($package !== $root && ($path = self::packagePath($package)) !== null) {
+                $paths[] = $path;
+            }
+        }
+
+        return $paths;
     }
 
     protected function projectName(): ?string
