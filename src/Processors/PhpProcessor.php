@@ -9,7 +9,7 @@ use Illuminate\Support\Arr;
 use LaravelLang\Exceptions\InvalidTranslationFileContentException;
 
 use function array_key_exists;
-use function array_replace;
+use function array_replace_recursive;
 use function compact;
 use function is_array;
 use function is_int;
@@ -76,14 +76,18 @@ class PhpProcessor extends Processor
      */
     protected function merge(string $path, array $content, bool $merge): array
     {
+        $current = Arr::dot($content);
+
         if ($merge) {
             $previous = Arr::dot($this->read($path));
-            $current  = Arr::dot($content);
 
-            return array_replace($previous, $current);
+            ksort($previous);
+            ksort($current);
+
+            return Arr::dot(array_replace_recursive(Arr::undot($previous), Arr::undot($current)));
         }
 
-        return Arr::dot($content);
+        return $current;
     }
 
     /** @param array<array-key, mixed> $data */

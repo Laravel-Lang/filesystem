@@ -14,9 +14,16 @@ use Symfony\Component\Finder\SplFileInfo;
 
 use function array_values;
 use function base_path;
+use function basename;
+use function clearstatcache;
 use function dirname;
+use function is_link;
 use function mb_strtolower;
 use function pathinfo;
+use function realpath;
+use function rtrim;
+use function str_replace;
+use function strcasecmp;
 
 readonly class Filesystem
 {
@@ -57,6 +64,37 @@ readonly class Filesystem
     public function files(string $path): array
     {
         return array_values($this->filesystem->allFiles($path));
+    }
+
+    public static function isLink(string $path): bool
+    {
+        clearstatcache(true, $path);
+
+        $link = is_link($path);
+
+        if ($link || PHP_OS_FAMILY !== 'Windows') {
+            return $link;
+        }
+
+        $name       = basename($path);
+        $parentPath = dirname($path);
+
+        if ($parentPath === $path || $name === '.' || $name === '..') {
+            return false;
+        }
+
+        // NTFS junctions can resolve to a different path even when is_link() is false.
+        $parent = realpath($parentPath);
+        $target = realpath($path);
+
+        if ($parent === false || $target === false) {
+            return false;
+        }
+
+        $expected = rtrim(str_replace('\\', '/', $parent), '/') . '/' . $name;
+        $actual   = str_replace('\\', '/', $target);
+
+        return strcasecmp($actual, $expected) !== 0;
     }
 
     /**
