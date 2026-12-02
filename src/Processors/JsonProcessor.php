@@ -7,7 +7,7 @@ namespace LaravelLang\Filesystem\Processors;
 use JsonException;
 use LaravelLang\Exceptions\InvalidJsonEncodeException;
 
-use function array_replace;
+use function array_replace_recursive;
 use function json_encode;
 use function json_last_error;
 use function json_last_error_msg;
@@ -28,7 +28,7 @@ class JsonProcessor extends Processor
 
     protected function putContent(string $path, array $content, bool $merge = false): string
     {
-        $data = $merge ? array_replace($this->read($path), $content) : $content;
+        $data = $merge ? array_replace_recursive($this->read($path), $content) : $content;
 
         ksort($data);
 
