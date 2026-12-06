@@ -66,6 +66,7 @@ readonly class Filesystem
         return array_values($this->filesystem->allFiles($path));
     }
 
+    /** @phpstan-impure */
     public static function isLink(string $path): bool
     {
         clearstatcache(true, $path);
