@@ -7,6 +7,7 @@ namespace LaravelLang\Filesystem\Processors;
 use Illuminate\Filesystem\Filesystem;
 use LaravelLang\Exceptions\InvalidTranslationFileContentException;
 use LaravelLang\Filesystem\FileWriter;
+use LaravelLang\Filesystem\ProjectPath;
 
 use function is_array;
 use function trim;
@@ -49,10 +50,10 @@ abstract class Processor
     }
 
     /** @param  array<array-key, mixed>  $content */
-    public function store(string $path, array $content, bool $merge = false): void
+    public function store(string $path, array $content, bool $merge = false, ?ProjectPath $paths = null): void
     {
-        $prepared = $this->putContent($path, $content, $merge);
+        $prepared = $this->putContent($paths?->resolve($path) ?? $path, $content, $merge);
 
-        (new FileWriter($this->filesystem))->write($path, trim($prepared) . PHP_EOL);
+        (new FileWriter($this->filesystem, $paths))->write($path, trim($prepared) . PHP_EOL);
     }
 }

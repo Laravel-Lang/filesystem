@@ -9,11 +9,7 @@ use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
 use Illuminate\Container\Attributes\Config;
 
-use function basename;
-use function dirname;
 use function in_array;
-use function realpath;
-use function rtrim;
 
 readonly class Composer
 {
@@ -70,14 +66,7 @@ readonly class Composer
 
     public static function packagePath(string $package): ?string
     {
-        if (! InstalledVersions::isInstalled($package) || ($path = InstalledVersions::getInstallPath($package)) === null) {
-            return null;
-        }
-
-        $parent = dirname($path);
-
-        // Resolve Composer's relative segments while preserving a linked package root.
-        return rtrim(realpath($parent) ?: $parent, '/\\') . '/' . basename($path);
+        return InstalledVersions::isInstalled($package) ? InstalledVersions::getInstallPath($package) : null;
     }
 
     /** @return list<string> */
