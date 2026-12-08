@@ -33,6 +33,7 @@ final class DirectoryLock
         protected DirectoryRemoval $removal,
         protected string $lockPath,
         protected string $cleanupPath,
+        protected ProjectPath $paths = new ProjectPath,
     ) {}
 
     /**
@@ -78,6 +79,7 @@ final class DirectoryLock
         }
 
         $directory = dirname($this->lockPath);
+        $this->paths->resolve($directory);
 
         if (! DirectoryRemoval::exists($directory)) {
             return;
@@ -103,16 +105,19 @@ final class DirectoryLock
     protected function acquire(string $path, int $operation)
     {
         $directory = dirname($path);
+        $this->paths->resolve($directory);
 
         if (Filesystem::isLink($directory) || (! is_dir($directory) && ! @mkdir($directory, 0o755, true) && ! is_dir($directory))) {
             throw DirectoryOperationException::forCreation($directory);
         }
 
+        $checked = $this->paths->resolve($path);
+
         if (Filesystem::isLink($path) || (DirectoryRemoval::exists($path) && ! is_file($path))) {
             throw DirectoryOperationException::forLock($path);
         }
 
-        if (($file = @fopen($path, 'c+b')) === false) {
+        if (($file = @fopen($checked, 'c+b')) === false) {
             throw DirectoryOperationException::forLock($path);
         }
 
@@ -122,7 +127,7 @@ final class DirectoryLock
             }
 
             $opened  = fstat($file);
-            $current = @lstat($path);
+            $current = @lstat($this->paths->resolve($path));
 
             if ($opened === false || $current === false || $opened['dev'] !== $current['dev'] || $opened['ino'] !== $current['ino']) {
                 throw DirectoryOperationException::forLock($path);
