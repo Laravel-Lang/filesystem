@@ -278,16 +278,18 @@ readonly class Filesystem
     /**
      * @param  array<array-key, mixed>  $items
      * @param  list<string>  $trailingKeys
+     * @param  array<string, array<array-key, mixed>>  $literalSections
      */
     public function storePhpArrayWithTrailingKeys(
         string $path,
         array $items,
         array $trailingKeys,
         bool $merge = false,
+        array $literalSections = [],
     ): void {
         $checked = $this->checked($path);
 
-        $this->store($path, $this->phpProcessor->renderWithTrailingKeys($checked, $items, $trailingKeys, $merge));
+        $this->store($path, $this->phpProcessor->renderWithTrailingKeys($checked, $items, $trailingKeys, $merge, $literalSections));
     }
 
     public function store(string $path, string $content): void
