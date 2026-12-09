@@ -9,6 +9,7 @@ use Illuminate\Support\Arr;
 use LaravelLang\Exceptions\InvalidTranslationFileContentException;
 
 use function array_key_exists;
+use function array_replace;
 use function array_replace_recursive;
 use function compact;
 use function is_array;
@@ -31,10 +32,16 @@ class PhpProcessor extends Processor
     /**
      * @param  array<array-key, mixed>  $content
      * @param  list<string>  $trailingKeys
+     * @param  array<string, array<array-key, mixed>>  $literalSections
      */
-    public function renderWithTrailingKeys(string $path, array $content, array $trailingKeys, bool $merge = false): string
-    {
-        $data     = $this->sortedContent($path, $content, $merge);
+    public function renderWithTrailingKeys(
+        string $path,
+        array $content,
+        array $trailingKeys,
+        bool $merge = false,
+        array $literalSections = [],
+    ): string {
+        $data     = array_replace($this->sortedContent($path, $content, $merge), $literalSections);
         $trailing = [];
 
         foreach ($trailingKeys as $key) {
